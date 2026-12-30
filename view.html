@@ -161,14 +161,12 @@
     const { useState, useEffect, useCallback, useMemo } = React;
 
     // ─── MASTER DATA ──────────────────────────────────────────────────────────────
-    const ROOMS = [
+    let ROOMS = [
       // Jabodetabek
       { id: 1, name: "Chusnul Adib Alfasyim", city: "Depok", area: "Jabodetabek", colorHex: "#3b82f6" },
       { id: 2, name: "Fahmi Rasyied", city: "Jakarta Selatan", area: "Jabodetabek", colorHex: "#10b981" },
       { id: 4, name: "Mukhamad Sidik Permana", city: "Jakarta", area: "Jabodetabek", colorHex: "#f59e0b" },
-      { id: 5, name: "Suro Rahardi", city: "Tangerang", area: "Jabodetabek", colorHex: "#ef4444" },
       { id: 6, name: "Muhammad Wildannul Ihsan Subagya", city: "Bogor", area: "Jabodetabek", colorHex: "#06b6d4" },
-      { id: 7, name: "Leo The", city: "Jakarta Barat", area: "Jabodetabek", colorHex: "#ec4899" },
       { id: 22, name: "Ferbi Ramadhan", city: "Tangerang Kota", area: "Jabodetabek", colorHex: "#6366f1" },
       { id: 24, name: "Ridho Fadel Arliansyah", city: "Bekasi", area: "Jabodetabek", colorHex: "#2563eb" },
       { id: 27, name: "Andi Fajar Ramadhan", city: "Jakarta Timur", area: "Jabodetabek", colorHex: "#0891b2" },
@@ -514,13 +512,12 @@
       "validator.alim@majoo.com",
       "validator.yayat@majoo.com",
       "validator.faris@majoo.com",
+      "lidya.putri10164@majoo.com",
     ];
-    const CS_AGENT_MAP = {
+    let CS_AGENT_MAP = {
       "chusnul.adib@majoo.com": 1,
       "fahmi.rasyied7574@majoo.com": 2,
       "sidikpermana@majoo.com": 4,
-      "suro@majoo.id": 5,
-      "suro.rahardi@majoo.id": 5,
       "ferbi.ramadhan9042@majoo.com": 22,
       "ridho.arliansyah9196@majoo.com": 24, // Ridho Fadel Arliansyah â Bekasi
       "andira.majoo@gmail.com": 27, // Andi Fajar Ramadhan — Jakarta Timur
@@ -530,7 +527,6 @@
       "yayat.rahadi9525@majoo.com": 28, // Yayat Rahadi — Pontianak
       "faris.mahda9654@majoo.com": 29, // Faris Naufal Mahda — Balikpapan
       "muhammad.subagya@majoo.com": 6,
-      "leo.the7042@majoo.com": 7,
       "taufiq.hadiyanto@majoo.id": 9,
       "ricky.widiarto7501@majoo.com": 10,
       "salman.robby7572@majoo.com": 11,
@@ -544,7 +540,20 @@
       "rahmat.hidayat@majoo.com": 21,
       "rahmat.hidayat@majoo.id": 21,
     };
-    const CS_EMAILS = Object.keys(CS_AGENT_MAP);
+    let CS_EMAILS = Object.keys(CS_AGENT_MAP);
+
+    // Muat daftar agent dari DB (tabel rooms). Hardcoded di atas jadi fallback bila DB gagal/kosong.
+    async function loadRooms() {
+      const rows = await tursoQuery("SELECT id,name,city,area,color_hex,email FROM rooms WHERE active=1 ORDER BY id");
+      if (!rows || !rows.length) return;
+      ROOMS = rows.map(r => ({ id: r.id, name: r.name, city: r.city || "", area: r.area, colorHex: r.color_hex || "#64748b" }));
+      const map = {};
+      for (const r of rows) {
+        if (r.email) for (const e of String(r.email).split(",").map(s => s.trim()).filter(Boolean)) map[e] = r.id;
+      }
+      CS_AGENT_MAP = map;
+      CS_EMAILS = Object.keys(CS_AGENT_MAP);
+    }
 
     function loadViewerSession() {
       try { const s = localStorage.getItem(VIEWER_SESSION_KEY); return s ? JSON.parse(s) : null; }
@@ -1082,7 +1091,10 @@
       );
     }
 
-    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    (async () => {
+      try { await loadRooms(); } catch (e) { console.error("[loadRooms] gagal, pakai daftar agent fallback:", e); }
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    })();
   </script>
 </body>
 
